@@ -1,0 +1,45 @@
+{
+  "name": "delivery",
+  "initial": "waiting",
+  "states": {
+    "waiting": {
+      "timeout": { "afterSeconds": 3600, "alert": "ops" },
+      "on": {
+        "FOOD_READY": { "to": "unassigned", "actors": ["system"] },
+        "CANCEL": { "to": "cancelled", "actors": ["system"] }
+      }
+    },
+    "unassigned": {
+      "timeout": { "afterSeconds": 300, "alert": "ops" },
+      "on": {
+        "OFFER": { "to": "offered", "actors": ["system"] },
+        "ASSIGN": { "to": "assigned", "actors": ["admin"] },
+        "CANCEL": { "to": "cancelled", "actors": ["system"] }
+      }
+    },
+    "offered": {
+      "timeout": { "afterSeconds": 30, "event": "OFFER_EXPIRED" },
+      "on": {
+        "ACCEPT": { "to": "assigned", "actors": ["rider"] },
+        "ASSIGN": { "to": "assigned", "actors": ["admin"] },
+        "REJECT": { "to": "unassigned", "actors": ["rider"] },
+        "OFFER_EXPIRED": { "to": "unassigned", "actors": ["system"] },
+        "CANCEL": { "to": "cancelled", "actors": ["system"] }
+      }
+    },
+    "assigned": {
+      "timeout": { "afterSeconds": 1200, "alert": "ops" },
+      "on": {
+        "PICK_UP": { "to": "picked_up", "actors": ["rider"] },
+        "RELEASE": { "to": "unassigned", "actors": ["rider", "admin"] },
+        "CANCEL": { "to": "cancelled", "actors": ["system"] }
+      }
+    },
+    "picked_up": {
+      "timeout": { "afterSeconds": 5400, "alert": "ops" },
+      "on": { "DELIVER": { "to": "delivered", "actors": ["rider"] } }
+    },
+    "delivered": { "final": true },
+    "cancelled": { "final": true }
+  }
+}

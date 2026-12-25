@@ -1,0 +1,36 @@
+{
+  "name": "order",
+  "initial": "PLACED",
+  "states": {
+    "PLACED": {
+      "timeout": { "afterSeconds": 900, "event": "EXPIRE" },
+      "on": {
+        "ACCEPT": { "to": "ACCEPTED", "actors": ["restaurant", "admin"], "effects": ["require_payment", "create_delivery"] },
+        "CANCEL": { "to": "CANCELLED", "actors": ["customer", "restaurant", "admin"], "effects": ["refund"] },
+        "EXPIRE": { "to": "CANCELLED", "actors": ["system"], "effects": ["refund"] }
+      }
+    },
+    "ACCEPTED": {
+      "timeout": { "afterSeconds": 3600, "alert": "ops" },
+      "on": {
+        "MARK_READY": { "to": "READY", "actors": ["restaurant", "admin"], "effects": ["start_dispatch"] },
+        "CANCEL": { "to": "CANCELLED", "actors": ["restaurant", "admin"], "effects": ["refund", "cancel_delivery"] },
+        "ABANDON": { "to": "CANCELLED", "actors": ["system"], "effects": ["refund", "cancel_delivery"] }
+      }
+    },
+    "READY": {
+      "timeout": { "afterSeconds": 1200, "alert": "ops" },
+      "on": {
+        "PICK_UP": { "to": "PICKED_UP", "actors": ["rider"] },
+        "CANCEL": { "to": "CANCELLED", "actors": ["admin"], "effects": ["refund", "cancel_delivery"] },
+        "ABANDON": { "to": "CANCELLED", "actors": ["system"], "effects": ["refund", "cancel_delivery"] }
+      }
+    },
+    "PICKED_UP": {
+      "timeout": { "afterSeconds": 5400, "alert": "ops" },
+      "on": { "DELIVER": { "to": "DELIVERED", "actors": ["rider"], "effects": ["settle", "free_rider"] } }
+    },
+    "DELIVERED": { "final": true },
+    "CANCELLED": { "final": true }
+  }
+}
