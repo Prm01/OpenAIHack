@@ -139,11 +139,23 @@ Anything else gets `409 invalid_transition` with the allowed next states. The ru
 
 ## Deploy
 
-[render.yaml](render.yaml) describes the service, PostgreSQL and Redis for Render. Any host that runs the [Dockerfile](Dockerfile) works.
+Any host that runs the [Dockerfile](Dockerfile) works. Three setups are ready:
 
-The plan sizes are measured with the test from the brief, in containers limited to the same CPU and memory: with a 0.5 CPU database the median from ready to accepted is 0.4 s, with 0.1 CPU it is 30 s. Both gave 0 double assignments.
+| Setup | File | Good for |
+|---|---|---|
+| One server, for example AWS EC2 `t3.small` | [deploy/setup.sh](deploy/setup.sh) | Everything. Paste it as "User data" for Ubuntu 24.04 and open ports 80 and 443. It installs Docker, makes the secrets on the server, starts all containers and gets an HTTPS certificate |
+| Render, paid plans | [render.yaml](render.yaml) | Everything, with a managed database |
+| Render, free plans | [render.free.yaml](render.free.yaml) | Looking around |
 
-It uses paid plans on purpose. Render's [free plan](https://render.com/docs/free) sleeps after 15 minutes without traffic, which also stops dispatch, and its free database expires after 30 days.
+The sizes are measured with the 300-order test from the brief, in containers limited to the same CPU and memory. No finished run gave a double assignment.
+
+| Service | Database | Ready to accepted, median |
+|---|---|---|
+| 0.5 CPU | 0.5 CPU | 0.4 s |
+| 0.5 CPU | 0.1 CPU | 30 s |
+| 0.1 CPU (free) | 0.1 CPU (free) | Too slow: after 2 minutes 14 of 69 cooked orders had a rider |
+
+Checked one by one, all rules of the brief also pass on the free size. The [free plan](https://render.com/docs/free) sleeps after 15 minutes without traffic, which also stops dispatch, and its database expires after 30 days.
 
 ## AI usage log
 
