@@ -1,0 +1,34 @@
+# The same as render.yaml on Render's free plan. Choose it with "Blueprint Path".
+# Good for looking around, too small for the 300-order test. It sleeps after 15 minutes without visitors,
+# and the free database expires after 30 days. https://render.com/docs/free
+services:
+  - type: web
+    name: tomato-live
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /readyz
+    envVars:
+      - { key: DATABASE_URL, fromDatabase: { name: tomato-db, property: connectionString } }
+      - { key: REDIS_URL, fromService: { type: keyvalue, name: tomato-redis, property: connectionString } }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: PAYMENT_WEBHOOK_SECRET, value: whsec_aiopen_r2_test }
+      - { key: EVAL_MODE, value: "true" }
+      - { key: SAMPLE_CITY, value: "12.97,77.59" }
+      - { key: TRUST_PROXY, value: "true" }
+      - { key: LOG_LEVEL, value: warn }
+      - { key: ADMIN_EMAIL, sync: false }
+      - { key: ADMIN_PASSWORD, sync: false }
+      - { key: ANTHROPIC_API_KEY, sync: false }
+  - type: keyvalue
+    name: tomato-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
+databases:
+  - name: tomato-db
+    plan: free
+    postgresMajorVersion: "14"
+    region: singapore
+    ipAllowList: []

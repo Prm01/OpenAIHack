@@ -1,0 +1,23 @@
+# On a server: the same containers as docker-compose.yml, plus HTTPS from Caddy. deploy/setup.sh starts it.
+x-server: &server
+  restart: unless-stopped
+  logging: { driver: json-file, options: { max-size: 20m, max-file: "3" } }
+services:
+  postgres: { <<: *server }
+  redis: { <<: *server }
+  app:
+    <<: *server
+    environment:
+      TRUST_PROXY: "true"
+      LOG_LEVEL: warn
+  caddy:
+    <<: *server
+    image: caddy:2-alpine
+    profiles: ["app"]
+    # Gets and renews the certificate by itself.
+    command: ["caddy", "reverse-proxy", "--from", "${SITE:?set it in .env}", "--to", "app:3000"]
+    ports: ["80:80", "443:443"]
+    volumes: ["caddy:/data"]
+    depends_on: { app: { condition: service_healthy } }
+volumes:
+  caddy:
