@@ -15,7 +15,7 @@ Order dispatch and live tracking backend for food delivery in one city. When foo
 | Open | What you see |
 |---|---|
 | `/` | **The food website.** Search a dish, sign up, pay with the test button and follow the rider on a street map |
-| `/#/how-it-works` | What Tomato Live is, who uses it, and a short film: one order, then the hard tests (`public/video/tour.mp4`) |
+| `/#/how-it-works` | What Tomato Live is, who uses it, and a short film with a spoken explanation: one order, then the hard tests (`public/video/tour.mp4`) |
 | `/#/partner` | Log in for restaurants, riders and operations |
 | `/#/account` | A customer's orders, name and saved delivery place |
 | `/#/judges` | **Every point of the brief,** each with a button that proves it. On top the big test: 100 riders, 300 orders, 2 minutes. Below it, **crash the server while it works.** Also one-tap logins for all four roles |
