@@ -16,9 +16,9 @@ const footer = (config) => h('footer', { class: 'foot' }, h('div', { class: 'inn
 
 /** One real order, recorded from this website. It loads only when somebody presses play. */
 export const film = () => h('figure', { class: 'film' },
-  h('video', { controls: true, playsinline: true, preload: 'none', poster: '/video/tour.webp', width: 1280, height: 720, 'aria-label': 'Video: one order from sign-up to delivery' },
+  h('video', { controls: true, playsinline: true, preload: 'none', poster: '/video/tour.webp', width: 1920, height: 1080, 'aria-label': 'Video, one and a half minutes: one order from basket to door, then the tests under pressure' },
     h('source', { src: '/video/tour.mp4', type: 'video/mp4' })),
-  h('figcaption', null, 'One order on this website, recorded. Waiting times are cut.'));
+  h('figcaption', null, 'Recorded on this website. Waiting times are cut, and the big test is shown faster.'));
 
 const ROLES = [
   ['Customers', 'door', 'Choose dishes, pay, and follow the rider on a map. If an order is late, they can ask why.', '#/sign-up', 'Sign up'],

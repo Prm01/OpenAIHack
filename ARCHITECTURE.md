@@ -124,6 +124,19 @@ A rider silent for 60 seconds is filtered out of every search at once, and a swe
 - **Radius:** 3, 5, then 8 km. Riders who ignored the offer are asked again only after the widest search found nobody new.
 - **Explained:** each offer is saved with its candidates and the reason each was passed over, in the same transaction. `GET /api/orders/:id/dispatch` returns it. The customer of the order may read it too, with the other riders' ids removed.
 
+## What if a whole rush were planned together?
+
+The brief asks for the nearest free rider, so live dispatch does that. `src/dispatch/planner.ts` measures the alternative on made-up places in a 4 x 4 km city: the Hungarian method finds the pairs with the smallest total distance. Averages of the same 50 rushes, each rider taking one order:
+
+| Orders at once, riders | Nearest rider, one by one | Whole rush together | Less driving |
+|---|---|---|---|
+| 4, 16 | 588 m | 576 m | 2% |
+| 12, 16 | 818 m | 723 m | 12% |
+| 16, 16 | 1,048 m | 865 m | 17% |
+| 30, 30 | 866 m | 677 m | 22% |
+
+So planning together is worth it only when riders are short. Its price: the first order has to wait for the others, and a customer may not get the nearest rider. A next version would switch it on only in busy hours, with a short collecting time.
+
 ## Trade-offs
 
 | Choice | Gained | Given up |
@@ -149,6 +162,8 @@ A rider silent for 60 seconds is filtered out of every search at once, and a swe
 | Payment provider | The order stays PLACED and is cancelled after 15 minutes. A late payment is refunded |
 | Redis | Orders and payments still commit. Dispatch and tracking pause and continue from PostgreSQL |
 | PostgreSQL | Requests fail, `/readyz` fails, nothing is half saved |
+| One database connection, in the middle of a transaction | PostgreSQL undoes the transaction. The request fails, or the sweeper tries the order again within 0.4 s |
+| The whole server, killed without warning | Same as above for all open transactions. After the restart the sweeper finds every waiting order in PostgreSQL |
 | Worker | The sweeper finds waiting orders and expired offers again |
 | Street map | The pins, the line and the rider still show, without streets. The live city draws the roads itself |
 | Claude API | Support answers from a template with the same data |
@@ -165,6 +180,14 @@ The test from the brief, on one laptop with everything in Docker: 100 riders wit
 | Ready to accepted | median 0.6 s, 95% within 1.1 s, longest 60.9 s (two ignored offers) |
 | API calls | 33,195 in 178 s |
 
-Repeat it with `npm run simulate -- --contest`, or press the button on the `/#/judges` page.
+The same test while the whole server is killed (SIGKILL) after 30, 65 and 100 seconds. It was back after 1.9 to 2.7 seconds each time, and the simulated phones kept trying:
+
+| | |
+|---|---|
+| Assigned and delivered | 300 of 300 |
+| Orders with two riders, riders over capacity, payments counted twice | 0, 0, 0 |
+| Ready to accepted | median 0.5 s, 95% within 1 s, longest 31.2 s |
+
+Repeat it with `npm run crash-test`. The first test: `npm run simulate -- --contest`, or press the button on the `/#/judges` page.
 
 The sizing, roles and full call list are in [docs/BLUEPRINT.md](docs/BLUEPRINT.md).
