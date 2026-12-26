@@ -1,34 +1,34 @@
-# Render Blueprint: one web service, PostgreSQL and Redis-compatible Key Value.
-# Paid plans on purpose: a free service sleeps after 15 minutes and a free database expires after 30 days.
+# Branch for Render's free plan: here the default file has the free plans, so no Blueprint Path is needed.
+# KEEP_AWAKE stops it from sleeping. The free database expires after 30 days. https://render.com/docs/free
 services:
   - type: web
     name: tomato-live
     runtime: docker
-    plan: 0.5c-512mb
+    plan: free
     region: singapore
     healthCheckPath: /readyz
     envVars:
       - { key: DATABASE_URL, fromDatabase: { name: tomato-db, property: connectionString } }
       - { key: REDIS_URL, fromService: { type: keyvalue, name: tomato-redis, property: connectionString } }
       - { key: JWT_SECRET, generateValue: true }
-      # The brief asks for this exact test secret so the grader can sign events.
       - { key: PAYMENT_WEBHOOK_SECRET, value: whsec_aiopen_r2_test }
       - { key: EVAL_MODE, value: "true" }
       - { key: SAMPLE_CITY, value: "12.97,77.59" }
       - { key: TRUST_PROXY, value: "true" }
+      - { key: LOG_LEVEL, value: warn }
+      - { key: KEEP_AWAKE, value: "true" }
       - { key: ADMIN_EMAIL, sync: false }
       - { key: ADMIN_PASSWORD, sync: false }
       - { key: ANTHROPIC_API_KEY, sync: false }
   - type: keyvalue
     name: tomato-redis
-    plan: 256mb
+    plan: free
     region: singapore
     maxmemoryPolicy: noeviction
     ipAllowList: []
 databases:
   - name: tomato-db
-    plan: 0.5c-1g # 0.1c-256mb also passes the test, but riders accept after 30 s instead of 0.4 s
-    diskSizeGB: 1 # the default is 15
-    postgresMajorVersion: "14" # the version the tests run on
+    plan: free
+    postgresMajorVersion: "14"
     region: singapore
     ipAllowList: []
