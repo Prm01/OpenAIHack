@@ -188,8 +188,10 @@ describe.concurrent('dispatch', () => {
     const a = await c.actors({ riders: 6, rider_capacity: 1 });
     await Promise.all(a.riders.map((r) => c.ping(r, a.near)));
     const ids = await Promise.all(a.riders.map(() => c.ready(a.customers[0]!, a.restaurants[0]!)));
+    // All six offers first: a cancel frees its rider, who could then rightly get the order meant for another one.
+    const offers = await Promise.all(a.riders.map((r) => c.waitOffer(r)));
     await Promise.all(a.riders.map(async (r, i) => {
-      const o = await c.waitOffer(r);
+      const o = offers[i]!;
       if (i % 2) await sleep(2400); // about when the offer expires
       await Promise.all([c.accept(r, o.offer_id), i % 2 ? null : c.status(o.order_id, admin, 'CANCELLED')]);
     }));
