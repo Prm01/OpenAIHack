@@ -43,6 +43,8 @@ export function loadConfig() {
     mapTiles: env.MAP_TILES ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     loadTest: { orders: 300, riders: 100, seconds: 120 }, // the numbers in the brief
     trustProxy: flag('TRUST_PROXY'),
+    // Render sets RENDER_EXTERNAL_URL to the public address of the site.
+    keepAwakeUrl: flag('KEEP_AWAKE') ? env.RENDER_EXTERNAL_URL || null : null,
     adminEmail: env.ADMIN_EMAIL || null,
     adminPassword: env.ADMIN_PASSWORD || null,
     offerTtlMs: int('OFFER_TTL_MS', 30_000),

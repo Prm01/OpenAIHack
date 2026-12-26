@@ -1,6 +1,6 @@
 # The same as render.yaml on Render's free plan. Choose it with "Blueprint Path".
-# Good for looking around, too small for the 300-order test. It sleeps after 15 minutes without visitors,
-# and the free database expires after 30 days. https://render.com/docs/free
+# It passes the 300-order test, but slower than a paid plan. KEEP_AWAKE stops it from sleeping after 15 minutes
+# without visitors. The free database expires after 30 days. https://render.com/docs/free
 services:
   - type: web
     name: tomato-live
@@ -17,6 +17,7 @@ services:
       - { key: SAMPLE_CITY, value: "12.97,77.59" }
       - { key: TRUST_PROXY, value: "true" }
       - { key: LOG_LEVEL, value: warn }
+      - { key: KEEP_AWAKE, value: "true" }
       - { key: ADMIN_EMAIL, sync: false }
       - { key: ADMIN_PASSWORD, sync: false }
       - { key: ANTHROPIC_API_KEY, sync: false }

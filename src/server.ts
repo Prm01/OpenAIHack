@@ -5,6 +5,16 @@ const config = loadConfig();
 const app = await buildApp(config);
 await app.http.listen({ port: config.port, host: config.host });
 
+// Render's free plan stops a site after 15 minutes without visitors, and dispatch would stop with it.
+// So the site visits its own public address every 10 minutes.
+if (config.keepAwakeUrl) {
+  setInterval(() => {
+    fetch(`${config.keepAwakeUrl}/healthz`, { signal: AbortSignal.timeout(30_000) })
+      .then((res) => app.http.log.info({ status: res.status }, 'keep awake'))
+      .catch((err) => app.http.log.warn({ err }, 'keep awake failed'));
+  }, 10 * 60_000).unref();
+}
+
 let stopping = false;
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.on(signal, () => {
