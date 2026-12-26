@@ -41,6 +41,9 @@ export async function buildApp(config: Config): Promise<App> {
     },
     bodyLimit: 64 * 1024,
     trustProxy: config.trustProxy,
+    // Longer than a proxy keeps an idle connection. Otherwise the proxy can send a request on one we are just closing.
+    keepAliveTimeout: 120_000,
+    http: { headersTimeout: 125_000 },
     // No type coercion: null must not silently become latitude 0.
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false, allErrors: true, keywords: ['example'] } },
   });
