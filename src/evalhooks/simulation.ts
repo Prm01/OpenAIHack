@@ -4,6 +4,8 @@ export interface SimulationOptions {
   base: string; orders: number; riders: number; seconds: number; capacity: number; secret: string;
   /** Share of offers that riders never answer. */
   ignore: number;
+  /** For tests that kill the server: keep trying for this long while nobody answers, like an app on a bad connection. */
+  patienceMs?: number;
   onProgress?: (p: Progress) => void;
 }
 /** Seconds since the start, how many orders have come this far, and one digit per rider: the orders each carries now. */
@@ -28,6 +30,7 @@ export async function simulate(o: SimulationOptions): Promise<Report> {
 
   async function call(method: string, path: string, who?: Who, body?: unknown, headers: Record<string, string> = {}): Promise<{ status: number; body: any }> {
     calls++;
+    const began = Date.now();
     for (let attempt = 0; ; attempt++) {
       try {
         const res = await fetch(o.base + path, {
@@ -38,9 +41,18 @@ export async function simulate(o: SimulationOptions): Promise<Report> {
         const parsed = await res.json().catch(() => null);
         if (res.status >= 500) problems.push(`${method} ${path.replace(/[0-9a-f-]{36}/g, ':id')} returned ${res.status}`);
         return { status: res.status, body: parsed };
-      } catch (err) { if (attempt >= 2) throw err; await sleep(300 * (attempt + 1)); }
+      } catch (err) {
+        if (attempt >= 2 && Date.now() - began > (o.patienceMs ?? 0)) throw err;
+        await sleep(Math.min(1000, 300 * (attempt + 1)));
+      }
     }
   }
+
+  /** A repeated step answers 409 when the first try was saved but its answer got lost. The order is where it should be. */
+  const move = async (orderId: string, who: Who, status: string) => {
+    const r = await call('POST', `/api/orders/${orderId}/status`, who, { status });
+    return { ok: r.status === 200 || (Boolean(o.patienceMs) && r.body?.current_status === status), text: `${status} refused ${r.status} ${r.body?.code}` };
+  };
 
   const made = await call('POST', '/api/eval/actors', undefined, { riders: o.riders, restaurants: 20, customers: 100, near: NEAR, rider_capacity: o.capacity });
   if (made.status !== 200) throw new Error(`Could not create test actors. Is EVAL_MODE=true? ${made.status} ${JSON.stringify(made.body)}`);
@@ -61,7 +73,7 @@ export async function simulate(o: SimulationOptions): Promise<Report> {
     const ping = () => call('POST', `/api/riders/${me.id}/location`, me, at);
     await ping();
 
-    const move = async () => {
+    const drive = async () => {
       while (running) {
         await sleep(between(1500, 2500));
         const to: Point = target ?? { lat: at.lat + between(-0.001, 0.001), lng: at.lng + between(-0.001, 0.001) };
@@ -72,13 +84,13 @@ export async function simulate(o: SimulationOptions): Promise<Report> {
     const deliver = async (orderId: string, pickup: Point, drop: Point) => {
       target = pickup;
       await sleep(between(1500, 4000));
-      const p = await call('POST', `/api/orders/${orderId}/status`, me, { status: 'PICKED_UP' });
-      if (p.status !== 200) problems.push(`pickup refused ${p.status} ${p.body?.code}`);
+      const p = await move(orderId, me, 'PICKED_UP');
+      if (!p.ok) problems.push(p.text);
       target = drop;
       await sleep(between(3000, 7000));
       loads[i]!--; // count it free before telling the server, so a new offer cannot look like an overload
-      const d = await call('POST', `/api/orders/${orderId}/status`, me, { status: 'DELIVERED' });
-      if (d.status !== 200) problems.push(`delivery refused ${d.status} ${d.body?.code}`);
+      const d = await move(orderId, me, 'DELIVERED');
+      if (!d.ok) problems.push(d.text);
       delivered.add(orderId);
       target = null;
     };
@@ -101,11 +113,18 @@ export async function simulate(o: SimulationOptions): Promise<Report> {
         await sleep(between(600, 1000));
       }
     };
-    await Promise.all([move(), work()]);
+    await Promise.all([drive(), work()]);
   }
 
+  /** The page opens a lost stream again. The first event then holds the full state, so nothing is missed. */
+  async function follow(id: string, who: Who) {
+    while (running) {
+      try { await watch(id, who); return; } catch (err) { if (!o.patienceMs) throw err; await sleep(1000); }
+    }
+  }
   async function watch(id: string, who: Who) {
     const res = await fetch(`${o.base}/api/orders/${id}/track`, { headers: { authorization: `Bearer ${who.token}` } });
+    if (!res.ok) throw new Error(`stream answered ${res.status}`);
     count.streams++;
     let last = '';
     for await (const chunk of res.body!.pipeThrough(new TextDecoderStream())) {
@@ -127,14 +146,14 @@ export async function simulate(o: SimulationOptions): Promise<Report> {
     if (a.status !== 201 || a.body.id !== b.body.id) { problems.push(`create gave ${a.status} and two ids`); return; }
     const id: string = a.body.id;
     placed.push(id);
-    if (i % 10 === 0) void watch(id, customer).catch((e) => problems.push(`stream: ${e}`));
+    if (i % 10 === 0) void follow(id, customer).catch((e) => problems.push(`stream: ${e}`));
     const raw = JSON.stringify({ id: `evt_${id}`, type: 'payment.succeeded', data: { order_id: id, amount: a.body.total } });
     const t = Math.floor(Date.now() / 1000);
     const headers = { 'content-type': 'application/json', 'x-signature': `t=${t},v1=${createHmac('sha256', o.secret).update(`${t}.${raw}`).digest('hex')}` };
     await Promise.all([0, 1].map(() => call('POST', '/api/payments/webhook', undefined, raw, headers)));
     for (const status of ['ACCEPTED', 'READY']) {
-      const r = await call('POST', `/api/orders/${id}/status`, kitchen, { status });
-      if (r.status !== 200) { problems.push(`${status} refused ${r.status} ${r.body?.code}`); return; }
+      const r = await move(id, kitchen, status);
+      if (!r.ok) { problems.push(r.text); return; }
     }
     readyAt.set(id, Date.now());
   }

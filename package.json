@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "simulate": "tsx scripts/simulate.ts",
+    "crash-test": "npm run build && tsx --env-file=.env scripts/crash-test.ts",
     "demo": "tsx scripts/demo.ts",
     "infra:up": "docker compose up -d --wait postgres redis",
     "infra:down": "docker compose down"

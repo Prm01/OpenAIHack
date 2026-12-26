@@ -3,6 +3,7 @@ import type { Ctx } from '../context.js';
 import { ApiError, notFound } from '../lib/errors.js';
 import { tx, type Tx } from '../lib/db.js';
 import { distanceM } from '../lib/geo.js';
+import { crashNow } from '../evalhooks/crash.js';
 import { addEvent } from '../orders/service.js';
 import { riderStops } from '../tracking/view.js';
 import { enqueueDispatch, publishOrder } from './events.js';
@@ -64,10 +65,11 @@ export async function dispatchOrder(ctx: Ctx, orderId: string): Promise<'offered
       `INSERT INTO offers (order_id, rider_id, round, distance_m, batched, bonus, expires_at)
        VALUES ($1,$2,$3,$4,$5,$6, clock_timestamp() + make_interval(secs => $7)) RETURNING id`,
       [orderId, winner.riderId, d.round, Math.round(winner.distanceM), winner.batched, surge.rider_bonus, ctx.config.offerTtlMs / 1000]);
-    await t.query("UPDATE deliveries SET status = 'offered', next_dispatch_at = NULL WHERE order_id = $1", [orderId]);
+    const { rows: [saved] } = await t.query("UPDATE deliveries SET status = 'offered', next_dispatch_at = NULL WHERE order_id = $1 RETURNING crash_test", [orderId]);
     await t.query(
       `INSERT INTO dispatch_decisions (order_id, offer_id, round, radius_m, surge, riders_seen, candidates) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
       [orderId, offer.id, d.round, radius, surge.multiplier, seen.known.length, JSON.stringify(explain(seen.known, seen.state, ranked, winner))]);
+    if (saved.crash_test && ctx.config.evalMode) await crashNow(ctx.db, t, 'offer', orderId, winner.riderId);
     return 'offered';
   });
 }
@@ -119,9 +121,10 @@ export async function acceptOffer(ctx: Ctx, rider: Actor, offerId: string) {
     }
     if (offer.status !== 'open') throw new ApiError(409, 'offer_closed', `This offer was already ${offer.status}.`);
     await t.query("UPDATE offers SET status = 'accepted', responded_at = clock_timestamp() WHERE id = $1", [offerId]);
-    await t.query("UPDATE deliveries SET status = 'assigned', rider_id = $2, assigned_at = now() WHERE order_id = $1", [orderId, rider.id]);
+    const { rows: [saved] } = await t.query("UPDATE deliveries SET status = 'assigned', rider_id = $2, assigned_at = now() WHERE order_id = $1 RETURNING crash_test", [orderId, rider.id]);
     await t.query('UPDATE riders SET open_offers = open_offers - 1, active_orders = active_orders + 1 WHERE id = $1', [rider.id]);
     await addEvent(t, orderId, 'RIDER_ASSIGNED', rider, { data: { offer_id: offerId } });
+    if (saved.crash_test && ctx.config.evalMode) await crashNow(ctx.db, t, 'accept', orderId, rider.id);
     return false;
   });
   if (!repeated) await publishOrder(ctx, orderId);

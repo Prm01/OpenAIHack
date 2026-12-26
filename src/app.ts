@@ -10,11 +10,14 @@ import type { Config } from './config.js';
 import type { Ctx } from './context.js';
 import { riderRoutes } from './dispatch/routes.js';
 import { QUEUE, startWorker } from './dispatch/worker.js';
+import { plannerRoutes } from './dispatch/planner.js';
+import { crashRoutes } from './evalhooks/crash.js';
 import { evalRoutes } from './evalhooks/routes.js';
 import { createDb, migrate } from './lib/db.js';
 import { ApiError, problem } from './lib/errors.js';
 import { Problem } from './lib/schemas.js';
 import { LocationStore } from './locations/store.js';
+import { auditRoutes } from './ops/auditor.js';
 import { opsRoutes } from './ops/routes.js';
 import { orderRoutes } from './orders/routes.js';
 import { mockProviderRoutes, paymentRoutes } from './payments/routes.js';
@@ -130,7 +133,10 @@ export async function buildApp(config: Config): Promise<App> {
       supportRoutes(api, ctx);
       opsRoutes(api, ctx);
       webRoutes(api, ctx);
-      if (config.evalMode) { evalRoutes(api, ctx); mockProviderRoutes(api, ctx); loadTestRoutes(api, ctx); }
+      if (config.evalMode) {
+        evalRoutes(api, ctx); mockProviderRoutes(api, ctx); loadTestRoutes(api, ctx);
+        crashRoutes(api, ctx); auditRoutes(api, ctx); plannerRoutes(api);
+      }
       if (config.sampleCity) sampleRoutes(api, ctx, () => city);
     });
   }

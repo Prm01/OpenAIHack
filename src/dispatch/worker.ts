@@ -4,6 +4,7 @@ import type { Ctx } from '../context.js';
 import { ApiError } from '../lib/errors.js';
 import { closeOldTestOrders } from '../evalhooks/cleanup.js';
 import { changeStatus } from '../orders/service.js';
+import { recount } from '../ops/auditor.js';
 import { enqueueDispatch } from './events.js';
 import { dispatchOrder, expireDueOffers, SYSTEM } from './service.js';
 
@@ -47,6 +48,10 @@ export function startWorker(ctx: Ctx, connection: Redis) {
         await changeStatus(ctx, o.id, 'CANCELLED', SYSTEM, o.paid === 'succeeded' ? 'restaurant_did_not_answer' : 'payment_not_received')
           .catch((err) => { if (!(err instanceof ApiError)) throw err; }); // accepted a moment ago
       }
+    }),
+    every(300_000, ctx, 'audit', async () => {
+      const report = await recount(ctx.db);
+      if (!report.ok) ctx.log.error({ broken: report.rules.filter((r) => r.broken) }, 'AUDIT FAILED: a promise is broken');
     }),
     every(5000, ctx, 'silent riders', () => ctx.locations.evictSilent()),
     ...(ctx.config.evalMode ? [every(60_000, ctx, 'old test orders', () => closeOldTestOrders(ctx))] : []),

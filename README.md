@@ -15,10 +15,10 @@ Order dispatch and live tracking backend for food delivery in one city. When foo
 | Open | What you see |
 |---|---|
 | `/` | **The food website.** Search a dish, sign up, pay with the test button and follow the rider on a street map |
-| `/#/how-it-works` | What Tomato Live is, who uses it, and a short film of one real order (`public/video/tour.mp4`) |
+| `/#/how-it-works` | What Tomato Live is, who uses it, and a short film: one order, then the hard tests (`public/video/tour.mp4`) |
 | `/#/partner` | Log in for restaurants, riders and operations |
 | `/#/account` | A customer's orders, name and saved delivery place |
-| `/#/judges` | **Every point of the brief,** each with a button that proves it. On top the big test: 100 riders, 300 orders, 2 minutes. Also one-tap logins for all four roles |
+| `/#/judges` | **Every point of the brief,** each with a button that proves it. On top the big test: 100 riders, 300 orders, 2 minutes. Below it, **crash the server while it works.** Also one-tap logins for all four roles |
 | `/#/live` | A running city on a map, why each rider was chosen, and buttons to break it |
 | `/docs` | Every endpoint |
 
@@ -48,9 +48,10 @@ npm run dev               # http://localhost:3000
 
 | Command | What it does |
 |---|---|
-| `npm test` | 114 tests against real PostgreSQL and Redis, in their own database |
+| `npm test` | 124 tests against real PostgreSQL and Redis, in their own database |
 | `npm run simulate -- --contest` | 300 orders and 100 moving riders in 2 minutes, through the public API |
 | `npm run simulate -- --contest --url https://your-app` | The same against a deployment |
+| `npm run crash-test` | The 300-order test on a fresh database, while the whole server is killed three times. `-- --quick` takes a minute |
 | `npm run demo` | One slow order, with a link to watch it |
 | `docker compose --profile app up --build` | Everything in containers |
 
@@ -93,6 +94,9 @@ All of them are in [.env.example](.env.example). No real secret is in this repos
 
 | Extra | Where |
 |---|---|
+| **Crash test.** Cuts the database connection just before a commit, on one test order, and shows what is left: nothing half done, then one clean retry | `/#/judges`, `src/evalhooks/crash.ts` |
+| **Auditor.** Counts all orders again from the raw records, in one statement, and trusts no counter. Runs on request and every 5 minutes, and logs an error if a rule is broken | `/#/judges`, `GET /api/audit`, `src/ops/auditor.ts` |
+| **Planner.** Compares the nearest rider with one plan for a whole rush (Hungarian method). A calculation next to the live system, which keeps the rule of the brief | `/#/judges`, `src/dispatch/planner.ts` |
 | Why this rider? Every choice is saved with its reasons. A customer sees it too, without the other riders' ids | Order tracking, Live city, Ops, `GET /api/orders/:id/dispatch` |
 | The contest test as a button, checked twice: from outside and in PostgreSQL | `/#/judges` |
 | A shop that works like a real one: guests browse, the basket survives a reload, the address goes to the rider | `/` |
@@ -173,6 +177,7 @@ Problems found by testing or by using the app, then fixed:
 
 | Problem | Fix |
 |---|---|
+| A database connection that dropped between two queries of a transaction stopped the whole server | `tx()` listens for the error, undoes the work and throws the connection away. Found by building the crash test |
 | A rider who went offline kept an open offer for 30 seconds | Going offline moves open offers on at once |
 | A far address showed an ETA of thousands of minutes | Addresses over 15 km away get `422 too_far` |
 | With 60 full riders nearby, a free one further out was not seen | The search looks at everybody in range when the nearest are all full |
@@ -182,7 +187,7 @@ Problems found by testing or by using the app, then fixed:
 
 - Distance is a straight line x 1.3, not real roads.
 - The payment provider is a mock, so refunds complete at once.
-- Dispatch picks the best rider for each order, not the best match for the whole city.
+- Dispatch picks the best rider for each order, not the best match for the whole city. `/#/judges` shows what that costs.
 - Tokens last 12 hours and cannot be revoked early.
 - The rider screen needs HTTPS or localhost, because browsers give GPS only there.
 

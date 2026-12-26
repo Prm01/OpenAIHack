@@ -20,6 +20,9 @@ export function createDb(url: string, max: number): Db {
 export async function tx<T>(db: Db, fn: (t: Tx) => Promise<T>): Promise<T> {
   const client = await db.connect();
   let broken: Error | undefined;
+  // A connection that drops between two queries emits an error. Without a listener that would stop the whole server.
+  const dropped = (err: Error) => { broken = err; };
+  client.on('error', dropped);
   try {
     await client.query('BEGIN');
     const result = await fn(client);
@@ -29,7 +32,8 @@ export async function tx<T>(db: Db, fn: (t: Tx) => Promise<T>): Promise<T> {
     await client.query('ROLLBACK').catch((e: Error) => { broken = e; });
     throw err;
   } finally {
-    client.release(broken);
+    client.off('error', dropped);
+    client.release(broken); // a broken connection is thrown away, not reused
   }
 }
 

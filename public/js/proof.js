@@ -1,4 +1,5 @@
 import { follow } from './api.js';
+import { beyond } from './beyond.js';
 import { ANSWERS, EXTRAS, REQUIREMENTS, SIDES, supportHow } from './brief.js';
 import { contestTest } from './contest.js';
 import { request, somewhere, wait, why } from './sim.js';
@@ -280,6 +281,7 @@ export function mountProof(root, { logins = [], tryAs, model } = {}) {
         h('b', null, r.id), h('span', { class: 'grow' }, r.name, r.points && h('small', null, `${r.id === 'Bonus' ? '+' : ''}${r.points} points`)), marks[r.id])))),
       h('div', { class: 'proof-total' }, total, all, says)),
     h('div', { id: 'contest' }, contestTest(life.signal)),
+    beyond(life.signal, cast),
     logins.length > 0 && h('section', { class: 'sides' }, h('div', { class: 'stack' }, h('h2', null, 'Try all four sides'),
       h('p', { class: 'soft' }, 'One tap logs you in. Everybody shares these test logins, so do not type real personal details.'),
       h('details', null, h('summary', null, 'Emails and password'), h('ul', { class: 'logins' }, logins.map((l) => h('li', null, l.email))), h('p', null, 'Password for all four: ', h('code', null, logins[0].password))),
